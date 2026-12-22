@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Binary Sections (ELF)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="How .text, .rodata, .data, .bss and every other ELF section is laid out in a binary file and mapped into process memory.">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body class="page-sections" data-mode="basic">
+<header class="site-nav">
+  <a class="brand" href="../">Learn Memory 2026</a>
+  <nav class="nav-links" aria-label="Topics">
+    <a href="../variables-in-memory/">Variables in Memory</a>
+    <a href="../heap-memory/">Heap Memory in C</a>
+    <a href="../stack-heap-visualizer/">Stack &amp; Heap Visualizer</a>
+    <a href="../rust-memory-layout/">Rust Memory Layout</a>
+    <a href="../binary-sections/" aria-current="page">Binary Sections</a>
+  </nav>
+</header>
+
+<div class="sec-wrap">
+  <h1>How sections live in a binary (ELF, Linux x86-64)</h1>
+  <p class="sec-sub">A compiled program is a file of <em>sections</em>. The linker groups sections with the same permissions into <em>segments</em>, and the OS loader maps each segment into the process address space. Click any section to see what it holds.</p>
+
+  <div class="mode-toggle" role="group" aria-label="Detail level">
+    <button type="button" class="mode-btn" data-mode-value="basic" aria-pressed="true">Basic: .text .rodata .data .bss</button>
+    <button type="button" class="mode-btn" data-mode-value="advanced" aria-pressed="false">Advanced: every section</button>
+  </div>
+
+  <div class="sec-legend" id="legend"></div>
+
+  <div class="sec-grid">
+    <div class="panel">
+      <h2>In the file (low offset at top), then runtime regions</h2>
+      <div id="fileLayout" class="file-layout"></div>
+    </div>
+    <div class="panel">
+      <h2>Section details</h2>
+      <div id="detail" class="sec-detail"></div>
+    </div>
+  </div>
+
+  <div class="panel sec-block">
+    <h2>Are .text, .rodata, .data and .bss loaded when the program starts?</h2>
+    <p><strong>Yes.</strong> When you run <code>./hello</code>, the kernel reads the program headers and maps the loadable segments into the new process before <code>main</code> runs. That covers all four sections. Each one gets a virtual address:</p>
+    <table class="sec-table">
+      <thead><tr><th>Section</th><th>Mapped as</th><th>Where the bytes come from</th></tr></thead>
+      <tbody>
+        <tr><td><code>.text</code></td><td>read + execute</td><td>copied from the file</td></tr>
+        <tr><td><code>.rodata</code></td><td>read-only</td><td>copied from the file</td></tr>
+        <tr><td><code>.data</code></td><td>read + write</td><td>copied from the file (initial values like 42)</td></tr>
+        <tr><td><code>.bss</code></td><td>read + write</td><td>nothing in the file: the kernel gives zero-filled pages</td></tr>
+      </tbody>
+    </table>
+    <p><strong>One catch: lazy loading.</strong> The kernel only sets up the mapping at start. The actual file contents are read into RAM page by page (4 KB) the first time the program touches them (a page fault). A function you never call may never be read from disk at all.</p>
+    <p>Not loaded at all: <code>.comment</code>, <code>.debug_*</code>, <code>.symtab</code>, <code>.strtab</code> and the section header table. They stay on disk only.</p>
+    <p>The heap and stack are different: they are not in the file, and are created by the kernel or the allocator at run time.</p>
+    <p>Addresses in the left panel are examples. A PIE binary loads at a random base each run (ASLR). The left panel assumes base <code>0x555555554000</code>, which is what gdb uses, so <code>.text</code> at file offset <code>0x1060</code> sits at <code>0x555555555060</code>. Real values change on every normal run.</p>
+  </div>
+
+  <div class="panel sec-block adv-only">
+    <h2>File to process memory</h2>
+    <p>Only sections flagged <code>ALLOC</code> get memory. <code>.bss</code> takes no file space (just a size), the loader zero-fills it. Debug and symbol sections stay on disk and are never mapped.</p>
+    <pre class="sec-code">  ELF file on disk                       Process address space (low at bottom)
+  ----------------                       --------------------------------
+  ELF header + program headers  --+
+  .interp .dynsym .rela.* ...     +-R--&gt;  segment 1 (PT_LOAD, read-only)
+  .init .plt .text .fini        ----R-X-&gt; segment 2 (PT_LOAD, executable)
+  .rodata .eh_frame ...         ----R--&gt;  segment 3 (PT_LOAD, read-only)
+  .init_array .got .data        --+
+  .bss (size only, no bytes)    --+-RW-&gt;  segment 4 (PT_LOAD, writable; .bss zero-filled)
+  .comment .debug_* .symtab ...   (not loaded)
+  Section header table            (not loaded)
+                                         [heap]   grows up, via brk/mmap
+                                         [mmap]   shared libraries
+                                         [stack]  grows down</pre>
+  </div>
+
+  <div class="panel sec-block">
+    <h2>Where does my C variable go?</h2>
+    <table class="sec-table">
+      <thead><tr><th>Code</th><th>Section</th></tr></thead>
+      <tbody>
+        <tr><td><code>int add(int a, int b) { ... }</code></td><td><code>.text</code></td></tr>
+        <tr><td><code>const char *s = "hi";</code> (the string literal)</td><td><code>.rodata</code> (pointer <code>s</code> itself: <code>.data</code> if global)</td></tr>
+        <tr><td><code>const int k = 5;</code> (global)</td><td><code>.rodata</code></td></tr>
+        <tr><td><code>int counter = 7;</code> (global or <code>static</code>)</td><td><code>.data</code></td></tr>
+        <tr><td><code>int table[1024];</code> / <code>int x = 0;</code> (global or <code>static</code>)</td><td><code>.bss</code></td></tr>
+        <tr class="adv-only"><td><code>int *const p = &amp;g;</code> (global, needs relocation under PIE)</td><td><code>.data.rel.ro</code></td></tr>
+        <tr class="adv-only"><td><code>_Thread_local int t = 3;</code></td><td><code>.tdata</code> (<code>.tbss</code> if zero)</td></tr>
+        <tr class="adv-only"><td><code>void __attribute__((constructor)) f()</code> pointer</td><td><code>.init_array</code></td></tr>
+        <tr><td>Local variables, arguments</td><td>Not in the binary: stack at runtime</td></tr>
+        <tr><td><code>malloc</code> results</td><td>Not in the binary: heap at runtime</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel sec-block">
+    <h2>Tutorial: hello world and its sections</h2>
+    <p>1. Create <code>hello.c</code> (also saved as <a href="hello.c">hello.c</a> next to this page). It has one variable for each interesting section.</p>
+    <pre class="sec-code">#include &lt;stdio.h&gt;
+
+int initialized = 42;                   /* .data  */
+int zeroed;                             /* .bss   */
+const char *message = "Hello, World!";  /* literal in .rodata, pointer in .data */
+
+int main(void) {                        /* code in .text */
+    int local = 1;                      /* stack, only exists at run time */
+    printf("%s %d %d %d\n", message, initialized, zeroed, local);
+    return 0;
+}</pre>
+    <p>2. Compile and run (<code>-g</code> adds the <code>.debug_*</code> sections).</p>
+    <pre class="sec-code">gcc -g -o hello hello.c
+./hello
+Hello, World! 42 0 1</pre>
+    <p>3. List the sections. Compare offset, size and flags (<code>A</code> alloc, <code>W</code> write, <code>X</code> execute). <code>.bss</code> is <code>NOBITS</code>: it has a size but no bytes in the file. Addresses and sizes differ per compiler and distro.</p>
+    <pre class="sec-code">readelf -S -W hello | grep -E "\.(text|rodata|data|bss) "
+  [16] .text   PROGBITS  0000000000001060 001060 000133 00  AX
+  [18] .rodata PROGBITS  0000000000002000 002000 00001f 00   A
+  [25] .data   PROGBITS  0000000000004000 003000 000020 00  WA
+  [26] .bss    NOBITS    0000000000004020 003020 000008 00  WA</pre>
+    <p>4. See which section each symbol landed in. <code>T</code> = .text, <code>D</code> = .data, <code>B</code> = .bss.</p>
+    <pre class="sec-code">nm hello | grep -E " (initialized|zeroed|message|main)$"
+0000000000004010 D initialized
+0000000000001149 T main
+0000000000004018 D message
+0000000000004024 B zeroed</pre>
+    <p>5. Dump <code>.rodata</code>. The string literal is right there in the file.</p>
+    <pre class="sec-code">objdump -s -j .rodata hello
+ 2000 01000200 48656c6c 6f2c2057 6f726c64  ....Hello, World
+ 2010 21002573 20256420 25642025 640a00    !.%s %d %d %d..</pre>
+    <p>6. Total sizes per group. <code>bss</code> counts toward memory use but not file size.</p>
+    <pre class="sec-code">size hello
+   text    data     bss     dec     hex filename
+   1459     616       8    2083     823 hello</pre>
+    <p class="adv-only">7. Look at the runtime-only regions while the program is alive. Pause it first, then read its memory map: the binary's sections show up as 4 mappings, followed by <code>[heap]</code> (appears once malloc is used), libraries, and <code>[stack]</code>.</p>
+    <pre class="sec-code adv-only">gdb -q ./hello
+(gdb) break main
+(gdb) run
+(gdb) info proc mappings      # r--p / r-xp / r--p / rw-p for hello, then libc, [stack]
+(gdb) print &amp;initialized      # address inside the rw-p mapping (.data)
+(gdb) print &amp;local            # address near [stack], far above the rest</pre>
+  </div>
+
+  <div class="panel sec-block adv-only">
+    <h2>Advanced tutorial: all sections of hello</h2>
+    <p>Even this tiny program has 37 section headers on the machine used to write this page (yours may differ). Only 4 of them are the ones you wrote variables into. The rest are added by the compiler and linker.</p>
+    <p>A. List every section: <code>readelf -S -W hello</code>. Rows with <code>A</code> in Flg are loaded; rows with address 0 (<code>.comment</code>, <code>.debug_*</code>, <code>.symtab</code> ...) are not.</p>
+    <pre class="sec-code">There are 37 section headers, starting at offset 0x3b28:
+
+Section Headers:
+  [Nr] Name              Type            Address          Off    Size   ES Flg Lk Inf Al
+  [ 0]                   NULL            0000000000000000 000000 000000 00      0   0  0
+  [ 1] .interp           PROGBITS        0000000000000318 000318 00001c 00   A  0   0  1
+  [ 2] .note.gnu.property NOTE            0000000000000338 000338 000030 00   A  0   0  8
+  [ 3] .note.gnu.build-id NOTE            0000000000000368 000368 000024 00   A  0   0  4
+  [ 4] .note.ABI-tag     NOTE            000000000000038c 00038c 000020 00   A  0   0  4
+  [ 5] .gnu.hash         GNU_HASH        00000000000003b0 0003b0 000024 00   A  6   0  8
+  [ 6] .dynsym           DYNSYM          00000000000003d8 0003d8 0000a8 18   A  7   1  8
+  [ 7] .dynstr           STRTAB          0000000000000480 000480 00008f 00   A  0   0  1
+  [ 8] .gnu.version      VERSYM          0000000000000510 000510 00000e 02   A  6   0  2
+  [ 9] .gnu.version_r    VERNEED         0000000000000520 000520 000030 00   A  7   1  8
+  [10] .rela.dyn         RELA            0000000000000550 000550 0000d8 18   A  6   0  8
+  [11] .rela.plt         RELA            0000000000000628 000628 000018 18  AI  6  24  8
+  [12] .init             PROGBITS        0000000000001000 001000 00001b 00  AX  0   0  4
+  [13] .plt              PROGBITS        0000000000001020 001020 000020 10  AX  0   0 16
+  [14] .plt.got          PROGBITS        0000000000001040 001040 000010 10  AX  0   0 16
+  [15] .plt.sec          PROGBITS        0000000000001050 001050 000010 10  AX  0   0 16
+  [16] .text             PROGBITS        0000000000001060 001060 000133 00  AX  0   0 16
+  [17] .fini             PROGBITS        0000000000001194 001194 00000d 00  AX  0   0  4
+  [18] .rodata           PROGBITS        0000000000002000 002000 00001f 00   A  0   0  4
+  [19] .eh_frame_hdr     PROGBITS        0000000000002020 002020 000034 00   A  0   0  4
+  [20] .eh_frame         PROGBITS        0000000000002058 002058 0000ac 00   A  0   0  8
+  [21] .init_array       INIT_ARRAY      0000000000003db8 002db8 000008 08  WA  0   0  8
+  [22] .fini_array       FINI_ARRAY      0000000000003dc0 002dc0 000008 08  WA  0   0  8
+  [23] .dynamic          DYNAMIC         0000000000003dc8 002dc8 0001f0 10  WA  7   0  8
+  [24] .got              PROGBITS        0000000000003fb8 002fb8 000048 08  WA  0   0  8
+  [25] .data             PROGBITS        0000000000004000 003000 000020 00  WA  0   0  8
+  [26] .bss              NOBITS          0000000000004020 003020 000008 00  WA  0   0  4
+  [27] .comment          PROGBITS        0000000000000000 003020 00002d 01  MS  0   0  1
+  [28] .debug_aranges    PROGBITS        0000000000000000 00304d 000030 00      0   0  1
+  [29] .debug_info       PROGBITS        0000000000000000 00307d 0000fe 00      0   0  1
+  [30] .debug_abbrev     PROGBITS        0000000000000000 00317b 00009d 00      0   0  1
+  [31] .debug_line       PROGBITS        0000000000000000 003218 000066 00      0   0  1
+  [32] .debug_str        PROGBITS        0000000000000000 00327e 000101 01  MS  0   0  1
+  [33] .debug_line_str   PROGBITS        0000000000000000 00337f 000097 01  MS  0   0  1
+  [34] .symtab           SYMTAB          0000000000000000 003418 0003a8 18     35  18  8
+  [35] .strtab           STRTAB          0000000000000000 0037c0 0001f8 00      0   0  1
+  [36] .shstrtab         STRTAB          0000000000000000 0039b8 00016a 00      0   0  1
+Key to Flags:
+  W (write), A (alloc), X (execute), M (merge), S (strings), I (info),
+  L (link order), O (extra OS processing required), G (group), T (TLS),
+  C (compressed), x (unknown), o (OS specific), E (exclude),</pre>
+    <p>B. See which sections each segment contains: <code>readelf -l -W hello</code>. Segments 03 to 05 are the R-X, R and RW loads. The <code>.bss</code> in segment 05 is why its MemSiz (0x270) is bigger than its FileSiz (0x268).</p>
+    <pre class="sec-code">  Segment Sections...
+   00     
+   01     .interp 
+   02     .interp .note.gnu.property .note.gnu.build-id .note.ABI-tag .gnu.hash .dynsym .dynstr .gnu.version .gnu.version_r .rela.dyn .rela.plt 
+   03     .init .plt .plt.got .plt.sec .text .fini 
+   04     .rodata .eh_frame_hdr .eh_frame 
+   05     .init_array .fini_array .dynamic .got .data .bss 
+   06     .dynamic 
+   07     .note.gnu.property 
+   08     .note.gnu.build-id .note.ABI-tag 
+   09     .note.gnu.property 
+   10     .eh_frame_hdr 
+   11     
+   12     .init_array .fini_array .dynamic .got</pre>
+    <p>C. Try to find what each extra section is for: <code>.interp</code> (loader path), <code>.plt</code>/<code>.got</code> (calling printf in libc), <code>.eh_frame</code> (unwinding), <code>.init_array</code> (startup hooks), <code>.dynsym</code> (imported symbols). Click each in the left panel when in this mode.</p>
+    <p>D. Dump or disassemble any one of them: <code>objdump -s -j .got hello</code>, <code>objdump -d -j .plt.sec hello</code>, <code>readelf -p .comment hello</code> (prints the compiler version string).</p>
+    <p>E. Remove the non-loaded sections and compare: <code>strip -o hello.stripped hello; ls -l hello hello.stripped; readelf -S -W hello.stripped | wc -l</code>. The <code>.debug_*</code>, <code>.symtab</code> and <code>.strtab</code> sections disappear; the program still runs.</p>
+  </div>
+
+  <div class="panel sec-block">
+    <h2>Inspect it yourself</h2>
+    <pre class="sec-code">gcc -g -o demo demo.c
+readelf -S -W demo          # section headers (name, type, flags, offset, size)
+readelf -l -W demo          # program headers and section-to-segment mapping
+size demo                   # text / data / bss totals
+objdump -s -j .rodata demo  # hex dump of one section
+objdump -d -j .text demo    # disassemble code
+nm demo                     # symbols and which section they sit in (T t R r D d B b)
+cat /proc/$(pidof demo)/maps  # the segments as mapped in a running process</pre>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

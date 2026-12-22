@@ -1714,3 +1714,230 @@ code,
 .page-rust .dot {
   border-radius: 2px;
 }
+
+/* ============================================================
+ * Binary Sections page (.page-sections)
+ * ============================================================ */
+.page-sections .sec-wrap {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px clamp(14px, 3vw, 28px) 60px;
+}
+
+.page-sections h1 {
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  margin: 0 0 8px;
+  letter-spacing: -0.02em;
+}
+
+.page-sections .sec-sub {
+  color: var(--dim);
+  line-height: 1.6;
+  margin: 0 0 16px;
+}
+
+.page-sections .sec-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 0.8rem;
+  color: var(--dim);
+  margin-bottom: 16px;
+}
+
+.page-sections .sec-legend .dot {
+  margin-right: 6px;
+}
+
+.page-sections .panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.page-sections .panel h2 {
+  font-size: 0.95rem;
+  margin: 0 0 10px;
+}
+
+.page-sections .sec-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+@media (min-width: 860px) {
+  .page-sections .sec-grid {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .page-sections .sec-detail {
+    position: sticky;
+    top: 12px;
+  }
+}
+
+.page-sections .file-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.page-sections .file-chunk {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--text);
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border);
+  border-radius: 4px;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+
+.page-sections .file-chunk:hover,
+.page-sections .file-chunk.active {
+  border-color: var(--accent);
+  background: var(--cell-empty);
+}
+
+.page-sections .file-fixed {
+  cursor: default;
+  color: var(--dim);
+  border-style: dashed;
+}
+
+.page-sections .file-perm {
+  color: var(--dim);
+  font-family: var(--font-mono);
+}
+
+.page-sections .sec-detail h3 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+  color: var(--accent);
+}
+
+.page-sections .sec-detail h4 {
+  margin: 14px 0 6px;
+  font-size: 0.85rem;
+}
+
+.page-sections .sec-detail p {
+  line-height: 1.55;
+  margin: 6px 0;
+}
+
+.page-sections .sec-tag {
+  color: var(--dim);
+  font-size: 0.8rem;
+}
+
+.page-sections .sec-note {
+  color: var(--accent2);
+  font-size: 0.9rem;
+}
+
+.page-sections .sec-segments {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--dim);
+}
+
+.page-sections .sec-block {
+  margin-bottom: 16px;
+}
+
+.page-sections .sec-block p {
+  color: var(--dim);
+  line-height: 1.55;
+  margin: 0 0 10px;
+}
+
+.page-sections .sec-code {
+  margin: 0;
+  padding: 12px;
+  overflow-x: auto;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.page-sections .sec-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.page-sections .sec-table th,
+.page-sections .sec-table td {
+  text-align: left;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.page-sections .file-divider {
+  margin: 8px 0 4px;
+  padding-top: 8px;
+  border-top: 2px dashed var(--border);
+  font-size: 0.75rem;
+  color: var(--dim);
+}
+
+.page-sections .file-runtime {
+  border-style: dashed;
+  border-left-style: solid;
+}
+
+.page-sections[data-mode="basic"] .adv-only {
+  display: none;
+}
+
+.page-sections .mode-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.page-sections .mode-btn {
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--dim);
+  background: var(--panel);
+  border: 0;
+  padding: 7px 14px;
+  cursor: pointer;
+}
+
+.page-sections .mode-btn + .mode-btn {
+  border-left: 1px solid var(--border);
+}
+
+.page-sections .mode-btn[aria-pressed="true"] {
+  background: var(--cell-empty);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.page-sections .file-addr {
+  flex: 1;
+  text-align: right;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
