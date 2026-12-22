@@ -1,15 +1,148 @@
 (function(){
   const sizeOf = t => ({int:4,char:1,float:4,double:8,ptr:8,frame:0}[t]);
   const STACK0=0x7ffd2000, HEAP0=0x55a1b000;
+  const GODBOLT_API_BASE = 'https://godbolt.org/api/compiler';
+  const ANSI_ESCAPE_RE = /\x1b\[[0-9;]*[A-Za-z]/g;
+  const COMPILE_FILTERS = {
+    intel: true,
+    demangle: true,
+    directives: true,
+    commentOnly: true,
+    labels: true,
+    trim: true,
+    libraryCode: false,
+    binary: false,
+  };
   let stackTop=STACK0, heapTop=HEAP0, uid=0;
   let history=[]; // {type:'add'|'free', item?, id?, line, asm}
   let step=0, selected=null, currentType='int', memUnit='B', location='stack', playTimer=null;
+  const asmCache = new Map();
+  let activeCompileController = null;
+  let lastCompileKey = '';
 
   const $=s=>document.querySelector(s);
   const vval=$('#vval'), vtarget=$('#vtarget'), vparent=$('#vparent'),
         targetField=$('#targetField'), valField=$('#valField'), parentField=$('#parentField'),
-        locStack=$('#locStack'), locHeap=$('#locHeap'), errMsg=$('#errMsg');
+        locStack=$('#locStack'), locHeap=$('#locHeap'), errMsg=$('#errMsg'),
+        asmBar=$('#asmBar'), compilerSel=$('#compilerSel'), optSel=$('#optSel'),
+        compileBtn=$('#compileBtn'), asmStatus=$('#asmStatus'), codeBox=$('#codeBox');
   const hex=n=>'0x'+n.toString(16);
+  const stripAnsi=text=>text.replace(ANSI_ESCAPE_RE, '');
+
+  function currentTab(){
+    return document.querySelector('.tabBtn[aria-pressed="true"]').dataset.tab;
+  }
+
+  function setAsmStatus(message, isError=false){
+    asmStatus.textContent = message;
+    asmStatus.classList.toggle('err', isError);
+  }
+
+  function makeCompileKey(source, compilerId, optLevel){
+    return `${compilerId}|${optLevel}|${source}`;
+  }
+
+  function formatCompileResponse(result){
+    const stderrLines = (result.stderr || []).map(item => stripAnsi(item.text)).filter(Boolean);
+    if(result.code !== 0){
+      const output = stderrLines.length ? stderrLines.join('\n') : `Compiler exited with code ${result.code}`;
+      return { text: output, isError: true, status: `Compile error (exit ${result.code})` };
+    }
+    const asmLines = (result.asm || []).map(line => line.text);
+    const timeNote = typeof result.execTime === 'number' ? ` in ${result.execTime} ms` : '';
+    const warningNote = stderrLines.length ? ` · ${stderrLines.length} stderr line(s)` : '';
+    return {
+      text: asmLines.join('\n') || '; (empty assembly output)',
+      isError: false,
+      status: `${compilerSel.selectedOptions[0].text} (${optSel.value})${timeNote}${warningNote}`,
+    };
+  }
+
+  async function compileWithExplorer(force=false){
+    const source = codeBox.dataset.code || '';
+    const compilerId = compilerSel.value;
+    const optLevel = optSel.value;
+    const key = makeCompileKey(source, compilerId, optLevel);
+
+    if(!force && asmCache.has(key)){
+      const cached = asmCache.get(key);
+      lastCompileKey = key;
+      if(currentTab() === 'asm') codeBox.textContent = cached.text;
+      setAsmStatus(cached.status, cached.isError);
+      return;
+    }
+
+    if(activeCompileController) activeCompileController.abort();
+    const controller = new AbortController();
+    activeCompileController = controller;
+    lastCompileKey = key;
+    compileBtn.disabled = true;
+    setAsmStatus('Compiling via godbolt.org…');
+
+    try{
+      const response = await fetch(`${GODBOLT_API_BASE}/${compilerId}/compile`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({
+          source,
+          lang: 'c',
+          options: {
+            userArguments: `${optLevel} -Wall`,
+            filters: COMPILE_FILTERS,
+          },
+          allowStoreCodeDebug: false,
+        }),
+        signal: controller.signal,
+      });
+      if(!response.ok){
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const result = await response.json();
+      const formatted = formatCompileResponse(result);
+      asmCache.set(key, formatted);
+      if(currentTab() === 'asm' && lastCompileKey === key){
+        codeBox.textContent = formatted.text;
+        setAsmStatus(formatted.status, formatted.isError);
+      }
+    } catch(err){
+      if(err.name === 'AbortError') return;
+      if(currentTab() === 'asm' && lastCompileKey === key){
+        codeBox.textContent = codeBox.dataset.asm || '; (no instructions yet)';
+        setAsmStatus(`Compiler Explorer unavailable (${err.message}); showing illustrative pseudo-asm.`, true);
+      }
+    } finally {
+      if(activeCompileController === controller){
+        activeCompileController = null;
+        compileBtn.disabled = false;
+      }
+    }
+  }
+
+  function renderCodePane(){
+    const tab = currentTab();
+    asmBar.hidden = tab !== 'asm';
+    if(tab === 'code'){
+      codeBox.textContent = codeBox.dataset.code || '';
+      return;
+    }
+    const key = makeCompileKey(codeBox.dataset.code || '', compilerSel.value, optSel.value);
+    if(asmCache.has(key)){
+      const cached = asmCache.get(key);
+      lastCompileKey = key;
+      codeBox.textContent = cached.text;
+      setAsmStatus(cached.status, cached.isError);
+      return;
+    }
+    if(lastCompileKey !== key){
+      codeBox.textContent = codeBox.dataset.asm || '; (no instructions yet)';
+      compileWithExplorer();
+      return;
+    }
+    codeBox.textContent = codeBox.dataset.asm || '; (no instructions yet)';
+  }
 
   function computeItems(n){
     const its=[];
@@ -102,11 +235,10 @@
     $('#btnPlay').textContent = playTimer ? '⏸ Pause' : '▶ Play';
 
     const codeLines = history.slice(0,step).map(a=>a.line);
-    $('#codeBox').dataset.code = `#include <stdlib.h>\n#include <string.h>\n\nint main(void) {\n` + codeLines.map(l=>'    '+l).join('\n') + `\n    return 0;\n}`;
+    codeBox.dataset.code = `#include <stdlib.h>\n#include <string.h>\n\nint main(void) {\n` + codeLines.map(l=>'    '+l).join('\n') + `\n    return 0;\n}`;
     const asmLines = history.slice(0,step).map(a=>a.asm);
-    $('#codeBox').dataset.asm = asmLines.join('\n') || '; (no instructions yet)';
-    const tab = document.querySelector('.tabBtn[aria-pressed="true"]').dataset.tab;
-    $('#codeBox').textContent = tab==='asm' ? $('#codeBox').dataset.asm : $('#codeBox').dataset.code;
+    codeBox.dataset.asm = asmLines.join('\n') || '; (no instructions yet)';
+    renderCodePane();
 
     updateFieldVisibility();
     updateMemTotal();
@@ -163,8 +295,11 @@
       const t=latest.find(i=>i.name===targetName);
       if(!t){ throw new Error('no target'); }
       targetId=t.id; display=hex(t.addr); size=sizeOf('ptr');
-      line=`${t.type==='int'?'int':t.type} *${name} = &${t.name};`;
-      asm=`lea rax, [${hex(t.addr)}]               ; ${name} = &${t.name}`;
+      // Heap vars and string literals are already pointer/array expressions in C.
+      const ptrType = t.type === 'string' ? 'char' : t.type;
+      const rhs = (t.location === 'heap' || t.type === 'string') ? t.name : `&${t.name}`;
+      line=`${ptrType} *${name} = ${rhs};`;
+      asm=`lea rax, [${hex(t.addr)}]               ; ${name} = ${rhs}`;
     } else if(type==='string'){
       const raw=rawValue||'hi'; display=`"${raw}"`; size=raw.length+1;
       line= loc==='heap' ? `char *${name} = strdup("${raw}");` : `char ${name}[] = "${raw}";`;
@@ -214,8 +349,11 @@
 
   document.querySelectorAll('.tabBtn').forEach(b=>b.addEventListener('click',()=>{
     document.querySelectorAll('.tabBtn').forEach(x=>x.setAttribute('aria-pressed',x===b));
-    $('#codeBox').textContent = b.dataset.tab==='asm' ? $('#codeBox').dataset.asm : $('#codeBox').dataset.code;
+    renderCodePane();
   }));
+  compilerSel.addEventListener('change', ()=>{ if(currentTab()==='asm') renderCodePane(); });
+  optSel.addEventListener('change', ()=>{ if(currentTab()==='asm') renderCodePane(); });
+  compileBtn.addEventListener('click', ()=>compileWithExplorer(true));
 
   $('#loadExampleBtn').addEventListener('click',()=>{
     const key=$('#exampleSel').value; if(!key) return;

@@ -1371,6 +1371,36 @@ code,
   font-size: 0.8rem;
 }
 
+.page-visualizer .asmBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.page-visualizer .asmBar[hidden] {
+  display: none;
+}
+
+.page-visualizer .asmBar select {
+  padding: 5px 8px;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--fg);
+  font-size: 0.78rem;
+}
+
+.page-visualizer .asmStatus {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.page-visualizer .asmStatus.err {
+  color: var(--danger);
+}
+
 .page-visualizer .codeBox {
   background: var(--panel2);
   border: 1px solid var(--border);

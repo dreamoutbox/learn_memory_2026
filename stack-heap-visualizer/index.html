@@ -91,8 +91,23 @@
 
     <div class="codePane">
       <div class="codeHead">
-        <div class="tabs"><button class="tabBtn" data-tab="code" aria-pressed="true">C code</button><button class="tabBtn" data-tab="asm" aria-pressed="false">Assembly (illustrative)</button></div>
+        <div class="tabs"><button class="tabBtn" data-tab="code" aria-pressed="true">C code</button><button class="tabBtn" data-tab="asm" aria-pressed="false">Assembly (Compiler Explorer)</button></div>
         <div class="exampleRow"><select id="exampleSel"><option value="">Load example…</option><option value="dangling">Dangling pointer</option><option value="rodata">String literal in .rodata</option></select><button class="ghost" id="loadExampleBtn">Load</button></div>
+      </div>
+      <div class="asmBar" id="asmBar" hidden>
+        <select id="compilerSel" aria-label="Compiler">
+          <option value="cg152">x86-64 gcc 15.2</option>
+          <option value="cg142">x86-64 gcc 14.2</option>
+          <option value="cclang2110">x86-64 clang 21.1.0</option>
+        </select>
+        <select id="optSel" aria-label="Optimization level">
+          <option value="-O0">-O0</option>
+          <option value="-O1">-O1</option>
+          <option value="-O2">-O2</option>
+          <option value="-O3">-O3</option>
+        </select>
+        <button class="ghost" id="compileBtn" type="button">Compile</button>
+        <span class="asmStatus" id="asmStatus"></span>
       </div>
       <pre class="codeBox mono" id="codeBox"></pre>
     </div>
@@ -144,10 +159,10 @@ add:
   <div class="q">What's the variable inside that heap "frame" called — and can it live on the stack even if the frame is on the heap?</div>
   <p class="a">It's a struct member, not a local variable — no stack slot of its own, just an offset inside whatever block holds the struct. A field can't be on the stack while its struct is on the heap, since members are embedded in their parent's memory. A field <em>can</em> hold a pointer to a stack variable — but that's the classic dangling-pointer footgun once the owning function returns.</p>
   <hr>
-  <div class="q">Why doesn't this page call a real compiler like Compiler Explorer for exact assembly?</div>
-  <p class="a">Published pages can only load scripts from a short allow-list of CDNs and can't make network requests to arbitrary third-party sites — that's a browser-security boundary, not a choice this page makes. So the assembly tab is illustrative pseudo-asm generated from the same declarations as the C code, not real compiler output. For the exact instructions your code compiles to, paste it into godbolt.org directly, or compile locally.</p>
+  <div class="q">How does this page produce the assembly view?</div>
+  <p class="a">Because this site is hosted on GitHub Pages, the browser calls Compiler Explorer's public REST API (<code>POST https://godbolt.org/api/compiler/&lt;id&gt;/compile</code>) directly — it responds with <code>Access-Control-Allow-Origin: *</code>. Switch to the <strong>Assembly (Compiler Explorer)</strong> tab to compile the generated C code with GCC or Clang using Intel syntax. It defaults to <code>-O0</code> so local variables remain visible on the stack rather than getting folded into registers or eliminated. Results are cached in memory per compiler, flags, and source; if the network or API is unreachable, the view falls back to illustrative pseudo-asm.</p>
 </section>
-<footer>Simplified for teaching: real layouts add alignment padding, ASLR randomizes base addresses, and the assembly view is illustrative, not compiler output.</footer>
+<footer>Simplified for teaching: real layouts add alignment padding and ASLR randomizes base addresses. Assembly output comes from Compiler Explorer (falls back to illustrative pseudo-asm when offline).</footer>
 
 <script src="app.js"></script>
 </body>
