@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stack &amp; Heap Visualizer</title>
+<meta name="claude:search" content="Interactive C memory visualizer with a step-by-step playback timeline (play, pause, next, previous, jump-to-step), an auto-generated C code editor with loadable examples, a .text/.rodata program-layout strip, and an illustrative pseudo-assembly view alongside the stack-growing-down / heap-growing-up diagram with pointer arrows and a Q&A on stack vs heap and functions.">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body class="page-visualizer">
+<header class="site-nav">
+  <a class="brand" href="../">Learn Memory 2026</a>
+  <nav class="nav-links" aria-label="Topics">
+    <a href="../variables-in-memory/">Variables in Memory</a>
+    <a href="../heap-memory/">Heap Memory in C</a>
+    <a href="../stack-heap-visualizer/" aria-current="page">Stack &amp; Heap Visualizer</a>
+    <a href="../rust-memory-layout/">Rust Memory Layout</a>
+  </nav>
+</header>
+
+<header>
+  <h1>Stack &amp; Heap Visualizer</h1>
+  <p>One address space: stack fills top-down, heap fills bottom-up. Declaring a variable writes the matching C line and advances the timeline — use Play/Prev/Next or the step numbers to replay how memory got here.</p>
+</header>
+
+<div class="wrap">
+  <div class="form">
+    <h2>New variable</h2>
+    <div class="field"><label for="vname">Name</label><input id="vname" class="mono" placeholder="count" maxlength="16" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label>Type</label>
+      <div class="seg typeSeg" id="typeSeg" role="group" aria-label="Variable type">
+        <button type="button" data-type="int" aria-pressed="true">int</button>
+        <button type="button" data-type="char">char</button>
+        <button type="button" data-type="float">float</button>
+        <button type="button" data-type="double">double</button>
+        <button type="button" data-type="string">string</button>
+        <button type="button" data-type="ptr">pointer</button>
+        <button type="button" data-type="frame">function</button>
+      </div>
+    </div>
+    <div class="field" id="valField"><label for="vval">Value</label><input id="vval" class="mono" placeholder="42" autocomplete="off" spellcheck="false"></div>
+    <div class="field" id="targetField" style="display:none;"><label for="vtarget">Points to</label><select id="vtarget" class="mono"></select></div>
+    <div class="field" id="parentField" style="display:none;"><label for="vparent">Inside frame</label><select id="vparent" class="mono"></select></div>
+    <div class="field"><label>Storage</label>
+      <div class="seg" role="group" aria-label="Storage location">
+        <button type="button" id="locStack" aria-pressed="true">Stack</button>
+        <button type="button" id="locHeap" aria-pressed="false">Heap (malloc)</button>
+      </div>
+    </div>
+    <div class="err" id="errMsg" role="alert"></div>
+    <button class="primary" id="addBtn">Declare variable</button>
+    <button class="ghost" id="resetBtn">Clear everything</button>
+  </div>
+
+  <div class="main">
+    <div class="memBar"><span>Total memory: <strong id="memTotal" class="mono">0 B</strong></span>
+      <div class="unitSeg" id="unitSeg">
+        <button type="button" data-unit="bit">bit</button><button type="button" data-unit="B" aria-pressed="true">B</button>
+        <button type="button" data-unit="KB">KB</button><button type="button" data-unit="MB">MB</button>
+      </div>
+    </div>
+
+    <div class="layoutStrip">
+      <div class="segBox"><div class="segLabel">.text <span class="tag">compiled code, fixed at load</span></div><div class="segBody mono" id="textSeg">—</div></div>
+      <div class="segBox"><div class="segLabel">.rodata <span class="tag">string literals</span></div><div class="segBody mono" id="rodataSeg">—</div></div>
+    </div>
+
+    <div class="playBar">
+      <button id="btnReset" title="Jump to step 0">⏮</button>
+      <button id="btnPrev">◀ Prev</button>
+      <button id="btnPlay">▶ Play</button>
+      <button id="btnNext">Next ▶</button>
+      <span class="stepLabel mono" id="stepLabel">0 / 0</span>
+    </div>
+    <div class="stepRow" id="stepRow"></div>
+    <div class="scrubNote" id="scrubNote" style="display:none;">Viewing an earlier step — read only. Jump to the last step to free() or declare more.</div>
+
+    <div class="cap">Block height scales with byte size. Click a block to highlight its pointer connection.</div>
+    <div class="grid">
+      <div class="rectWrap" id="rectWrap">
+        <div class="rect-top" id="stackRows"></div>
+        <div class="rect-mid" id="gapArea"><div class="empty">unused</div></div>
+        <div class="rect-bottom" id="heapRows"></div>
+        <svg class="overlay" id="ptrSvg"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="var(--accent)"/></marker></defs></svg>
+      </div>
+      <div class="arrowCell stackA"><div class="line down"></div><div class="arrowLbl"><b>stack</b>high → low</div></div>
+      <div class="arrowCell"></div>
+      <div class="arrowCell heapA"><div class="line up"></div><div class="arrowLbl"><b>heap</b>low → high</div></div>
+    </div>
+    <div class="warn" id="danglingWarn"></div>
+
+    <div class="codePane">
+      <div class="codeHead">
+        <div class="tabs"><button class="tabBtn" data-tab="code" aria-pressed="true">C code</button><button class="tabBtn" data-tab="asm" aria-pressed="false">Assembly (illustrative)</button></div>
+        <div class="exampleRow"><select id="exampleSel"><option value="">Load example…</option><option value="dangling">Dangling pointer</option><option value="rodata">String literal in .rodata</option></select><button class="ghost" id="loadExampleBtn">Load</button></div>
+      </div>
+      <pre class="codeBox mono" id="codeBox"></pre>
+    </div>
+  </div>
+</div>
+
+<section class="qa">
+  <h2>Q&amp;A</h2>
+  <div class="q">Doesn't a small type like <code>int</code> just stay on the stack? Can I tell a variable to live on the stack or the heap?</div>
+  <p class="a">Size isn't what decides it — <em>how you create the storage</em> does. A plain local declaration always lands on the stack, no matter how small or large the type is, and it's gone automatically when the function returns. Calling <code>malloc</code>/<code>calloc</code> is the only way to get heap storage, and you own it until you call <code>free</code>. The usual reason to reach for the heap isn't size either; it's that the data needs to outlive the current function, or its size isn't known until runtime.</p>
+  <pre class="mono">int stack_x = 5;              // stack: gone when this function returns
+int *heap_x = malloc(sizeof(int));
+*heap_x = 5;                   // heap: lives until you free it
+free(heap_x);</pre>
+  <hr>
+  <div class="q">If I <code>free()</code> a heap block, why doesn't the next allocation reuse that exact address?</div>
+  <p class="a">It might — reuse isn't forbidden, just never guaranteed. <code>free</code> hands the block to the allocator's own bookkeeping, which may coalesce it with a neighbor, serve the next request from a different size-class bin, or (in a hardened/debug allocator) deliberately delay reuse to make use-after-free easier to catch. The C standard says nothing about reuse — the only guarantee is that your pointer is invalid the instant you call <code>free</code> on it.</p>
+  <hr>
+  <div class="q">Can we actually create a function on the heap in C? How?</div>
+  <p class="a">Not the function itself — compiled code lives in the program's text segment, fixed at load time. What people mean by "a function on the heap" is a function pointer plus whatever data it needs, heap-allocated so it can outlive the call that made it — C's stand-in for a closure.</p>
+  <pre class="mono">typedef struct { int x, y; } Ctx;
+Ctx *make_ctx(int x, int y) {
+    Ctx *c = malloc(sizeof *c);   // the DATA lives on the heap
+    c->x = x; c->y = y;
+    return c;                     // make_ctx's own code: still in .text
+}</pre>
+  <hr>
+  <div class="q">If a function's code just sits fixed in .text, how do we actually call it with arguments?</div>
+  <p class="a">"Calling" doesn't move or copy the code — it only changes control flow and a few registers. Under the System V AMD64 ABI (what gcc/clang use on Linux), the first six integer/pointer arguments go in fixed registers, not on the stack; only a 7th-plus argument spills there. The one stack-related thing a call does is push a return address — that's a pointer <em>into</em> .text, not code itself.</p>
+  <pre class="mono">; int add(int a, int b) { return a + b; }
+add:
+    push rbp                  ; rbp = frame/base pointer: fixed reference for this frame's locals
+    mov  rbp, rsp             ; rsp = stack pointer: top of stack, moves on push/pop/call/ret
+    mov  [rbp-4], edi         ; rdi = 1st integer/pointer arg register (System V ABI) -> a
+    mov  [rbp-8], esi         ; rsi = 2nd integer/pointer arg register -> b
+    mov  eax, [rbp-4]         ; eax/rax = accumulator; also where return values go
+    add  eax, [rbp-8]         ; eax = a + b
+    pop  rbp                  ; restore caller's rbp
+    ret                       ; pops the return address call pushed, jumps there (updates rip)
+
+; call site: int result = add(3, 4);
+    mov  edi, 3                ; edi = low 32 bits of rdi (1st arg reg); writing edi zero-extends rdi
+    mov  esi, 4                ; esi = low 32 bits of rsi (2nd arg reg), same deal
+    call add                   ; pushes return address (current rip+1) on stack, jumps to add
+    mov  [rbp-12], eax         ; eax holds add's return value -> result</pre>
+  <p class="a">This example only needed two arguments (<code>rdi</code>, <code>rsi</code>); the System V ABI continues with <code>rdx</code>, <code>rcx</code>, <code>r8</code>, <code>r9</code> for the 3rd–6th integer/pointer arguments before a 7th spills onto the stack. <code>rip</code> (the instruction pointer) isn't addressed directly above — <code>call</code> and <code>ret</code> update it for you.</p>
+  <p class="a">The code at <code>add:</code> never moves — only the stack frame (saved <code>rbp</code>, the two local slots, the return address) gets created fresh on each call and torn down on <code>ret</code>. That stack frame is exactly what this page's "function" boxes represent.</p>
+  <hr>
+  <div class="q">What's the variable inside that heap "frame" called — and can it live on the stack even if the frame is on the heap?</div>
+  <p class="a">It's a struct member, not a local variable — no stack slot of its own, just an offset inside whatever block holds the struct. A field can't be on the stack while its struct is on the heap, since members are embedded in their parent's memory. A field <em>can</em> hold a pointer to a stack variable — but that's the classic dangling-pointer footgun once the owning function returns.</p>
+  <hr>
+  <div class="q">Why doesn't this page call a real compiler like Compiler Explorer for exact assembly?</div>
+  <p class="a">Published pages can only load scripts from a short allow-list of CDNs and can't make network requests to arbitrary third-party sites — that's a browser-security boundary, not a choice this page makes. So the assembly tab is illustrative pseudo-asm generated from the same declarations as the C code, not real compiler output. For the exact instructions your code compiles to, paste it into godbolt.org directly, or compile locally.</p>
+</section>
+<footer>Simplified for teaching: real layouts add alignment padding, ASLR randomizes base addresses, and the assembly view is illustrative, not compiler output.</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

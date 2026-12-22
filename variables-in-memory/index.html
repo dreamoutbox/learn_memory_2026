@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Variables in Memory (C)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:search" content="Interactive lesson showing how C variables live in memory: stack addresses, byte-level value storage, and pointers. Step through a short C program line by line and watch a memory map build up with addresses, variable names, sizes and raw byte values. Resembles a classroom memory-diagram / debugger stack view. Good for beginners learning pointers.">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body class="page-variables">
+<header class="site-nav">
+  <a class="brand" href="../">Learn Memory 2026</a>
+  <nav class="nav-links" aria-label="Topics">
+    <a href="../variables-in-memory/" aria-current="page">Variables in Memory</a>
+    <a href="../heap-memory/">Heap Memory in C</a>
+    <a href="../stack-heap-visualizer/">Stack &amp; Heap Visualizer</a>
+    <a href="../rust-memory-layout/">Rust Memory Layout</a>
+  </nav>
+</header>
+
+<div class="wrap">
+  <h1>How a variable lives in memory</h1>
+  <p class="sub">Step through a tiny C program and watch the stack fill in — address, type, size, raw bytes.</p>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>C code</h2>
+      <pre id="code"></pre>
+    </div>
+    <div class="panel" id="stackPanel">
+      <h2>Stack memory (higher addresses at top — stack grows DOWN)</h2>
+      <div class="dir-hint">↑ higher addresses</div>
+      <div id="stack" class="stack"></div>
+      <div class="dir-hint">↓ lower addresses — new locals land here</div>
+      <div id="emptyNote" class="empty-note">Nothing declared yet — press "Next".</div>
+      <div class="legend">
+        <span><span class="dot" style="background:var(--green)"></span>byte has a value</span>
+        <span><span class="dot" style="background:var(--cell-empty);border:1px solid var(--border)"></span>byte is empty / garbage</span>
+        <span><span class="dot" style="background:var(--purple)"></span>pointer → points to an address</span>
+      </div>
+    </div>
+    <div class="panel note-panel" id="notePanel">
+      <h2>Where this fits in memory</h2>
+      <div id="noteContent"></div>
+    </div>
+  </div>
+
+  <div class="explain" id="explain">Press "Next" to run the first line.</div>
+
+  <div class="controls">
+    <button id="prevBtn" class="secondary">◀ Prev</button>
+    <button id="nextBtn">Next ▶</button>
+    <button id="resetBtn" class="secondary">Reset</button>
+    <span class="progress" id="progress"></span>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

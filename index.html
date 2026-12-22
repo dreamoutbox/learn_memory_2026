@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Learn Memory 2026</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Interactive visualizations for learning stack, heap, pointers, and type memory layouts in C and Rust.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page-index">
+<header class="site-nav">
+  <a class="brand" href="./">Learn Memory 2026</a>
+  <nav class="nav-links" aria-label="Topics">
+    <a href="variables-in-memory/">Variables in Memory</a>
+    <a href="heap-memory/">Heap Memory in C</a>
+    <a href="stack-heap-visualizer/">Stack &amp; Heap Visualizer</a>
+    <a href="rust-memory-layout/">Rust Memory Layout</a>
+  </nav>
+</header>
+
+<main class="home-wrap">
+  <div class="home-header">
+    <h1>Learn Memory 2026</h1>
+    <p>Interactive diagrams and step-through lessons explaining how variables, pointers, stack frames, heap allocations, and Rust types live in memory.</p>
+  </div>
+
+  <div class="topic-grid">
+    <a class="topic-card" href="variables-in-memory/">
+      <div class="topic-meta">
+        <span>01</span>
+        <span class="badge lang-c">C</span>
+      </div>
+      <h2>Variables in Memory</h2>
+      <p>Step through a tiny C program line by line and watch the stack fill in with addresses, variable names, sizes, raw little-endian bytes, and pointers.</p>
+      <span class="topic-cta">Open lesson</span>
+    </a>
+
+    <a class="topic-card" href="heap-memory/">
+      <div class="topic-meta">
+        <span>02</span>
+        <span class="badge lang-c">C</span>
+      </div>
+      <h2>Heap Memory in C</h2>
+      <p>Step through <code>malloc</code>, dereferencing, and <code>free</code> inside a combined stack/heap address space, including dangling-pointer fixes and <code>sizeof</code> best practices.</p>
+      <span class="topic-cta">Open lesson</span>
+    </a>
+
+    <a class="topic-card" href="stack-heap-visualizer/">
+      <div class="topic-meta">
+        <span>03</span>
+        <span class="badge lang-c">C</span>
+      </div>
+      <h2>Stack &amp; Heap Visualizer</h2>
+      <p>Interactive sandbox with timeline playback, pointer arrows, <code>.text</code>/<code>.rodata</code> segments, generated C code, and illustrative pseudo-assembly.</p>
+      <span class="topic-cta">Open visualizer</span>
+    </a>
+
+    <a class="topic-card" href="rust-memory-layout/">
+      <div class="topic-meta">
+        <span>04</span>
+        <span class="badge lang-rust">Rust</span>
+      </div>
+      <h2>Rust Memory Layout</h2>
+      <p>Explore stack words and heap allocations for scalars, slices, <code>Vec</code>, maps, smart pointers, interior mutability, enums, and <code>Option</code> niche optimization.</p>
+      <span class="topic-cta">Open diagram</span>
+    </a>
+  </div>
+
+  <footer class="home-footer">
+    Static interactive notes designed for GitHub Pages. All addresses and layouts are simplified for teaching.
+  </footer>
+</main>
+</body>
+</html>

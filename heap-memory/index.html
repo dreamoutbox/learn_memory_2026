@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Heap Memory in C</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:search" content="Interactive lesson on heap memory in C: step through malloc, writing through a pointer, and free. Shows a single combined memory column with the stack anchored at the top growing down, the heap anchored at the bottom growing up toward it, and BSS/data/text segments below. Includes a dangling-pointer fix and a Q&A on malloc(4) vs malloc(sizeof(int)). Resembles a debugger memory-map view. Good for beginners learning dynamic memory allocation.">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body class="page-heap">
+<header class="site-nav">
+  <a class="brand" href="../">Learn Memory 2026</a>
+  <nav class="nav-links" aria-label="Topics">
+    <a href="../variables-in-memory/">Variables in Memory</a>
+    <a href="../heap-memory/" aria-current="page">Heap Memory in C</a>
+    <a href="../stack-heap-visualizer/">Stack &amp; Heap Visualizer</a>
+    <a href="../rust-memory-layout/">Rust Memory Layout</a>
+  </nav>
+</header>
+
+<div class="wrap">
+  <h1>How heap memory works in C</h1>
+  <p class="sub">The stack holds a pointer. <code>malloc</code> carves out space on the heap. The pointer just stores that heap address.</p>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>C code</h2>
+      <pre id="code"></pre>
+    </div>
+    <div class="panel" id="memoryPanel">
+      <h2>Process memory (one address space — high addresses at top)</h2>
+      <div class="addr-hint">↑ higher addresses</div>
+      <div class="mem-column">
+        <div class="mem-section" id="stackSection">
+          <div class="section-label">STACK — grows ↓ toward lower addresses</div>
+          <div id="stack" class="stack"></div>
+          <div id="stackEmpty" class="empty-note">No local variables yet.</div>
+        </div>
+        <div class="mem-gap">free space</div>
+        <div class="mem-section" id="heapSection">
+          <div id="heap" class="heap"></div>
+          <div id="heapEmpty" class="empty-note">Heap is empty — nothing malloc'd yet.</div>
+          <div class="section-label">HEAP — grows ↑ toward higher addresses</div>
+        </div>
+        <div class="mem-static">
+          <div class="static-block"><b>BSS</b><span>zero-initialized globals &amp; statics</span></div>
+          <div class="static-block"><b>DATA</b><span>initialized globals &amp; statics</span></div>
+          <div class="static-block"><b>TEXT</b><span>compiled program code (read-only)</span></div>
+        </div>
+      </div>
+      <div class="addr-hint">↓ lower addresses</div>
+    </div>
+    <div class="panel qa-panel" id="qaPanel">
+      <h2 id="qaPanelTitle">Q&amp;A</h2>
+      <div id="qaContent"></div>
+    </div>
+  </div>
+
+  <div class="explain" id="explain">Press "Next" to run the first line.</div>
+  <div class="legend">
+    <span><span class="dot" style="background:var(--green)"></span>byte has a value</span>
+    <span><span class="dot" style="background:var(--purple)"></span>pointer → heap address</span>
+    <span><span class="dot" style="background:var(--red)"></span>freed block / dangling pointer</span>
+  </div>
+
+  <div class="controls">
+    <button id="prevBtn" class="secondary">◀ Prev</button>
+    <button id="nextBtn">Next ▶</button>
+    <button id="resetBtn" class="secondary">Reset</button>
+    <span class="progress" id="progress"></span>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

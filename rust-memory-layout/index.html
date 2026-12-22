@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Rust Memory Layout</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:search" content="Interactive diagram of Rust type memory layouts: scalars, tuples, arrays, String, Vec, VecDeque, HashMap, HashSet, BTreeMap, BinaryHeap, Box, Rc, Arc, Weak, Cell, RefCell, Mutex, RwLock, Option niche optimization, Result, enums, and PhantomData, showing stack words and heap allocations with byte sizes. Click a type in the sidebar to see its stack/heap breakdown.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body class="page-rust">
+<header class="site-nav">
+  <a class="brand" href="../">Learn Memory 2026</a>
+  <nav class="nav-links" aria-label="Topics">
+    <a href="../variables-in-memory/">Variables in Memory</a>
+    <a href="../heap-memory/">Heap Memory in C</a>
+    <a href="../stack-heap-visualizer/">Stack &amp; Heap Visualizer</a>
+    <a href="../rust-memory-layout/" aria-current="page">Rust Memory Layout</a>
+  </nav>
+</header>
+
+<div class="rust-layout">
+  <nav id="nav" class="type-nav"></nav>
+  <main>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--ptr)"></span>pointer</span>
+      <span><span class="dot" style="background:var(--len)"></span>len</span>
+      <span><span class="dot" style="background:var(--cap)"></span>capacity</span>
+      <span><span class="dot" style="background:var(--tag)"></span>discriminant</span>
+    </div>
+    <div id="view"></div>
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
